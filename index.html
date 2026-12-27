@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mood Mirror</title>
+<style>
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    color: white;
+    background: #444;
+    transition: background 0.8s;
+    min-height: 100vh;
+  }
+  h1 { margin: 15px 0 5px; }
+  #emoji { font-size: 80px; margin: 10px 0; }
+  #mood { font-size: 26px; font-weight: bold; text-transform: capitalize; }
+  #quote { font-size: 18px; margin: 10px 20px; min-height: 50px; }
+  video {
+    width: 90%;
+    max-width: 400px;
+    border-radius: 16px;
+    border: 3px solid white;
+    transform: scaleX(-1);
+  }
+  button, a.btn {
+    display: inline-block;
+    background: white;
+    color: #333;
+    border: none;
+    padding: 12px 22px;
+    margin: 10px 5px;
+    border-radius: 25px;
+    font-size: 16px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  #history { margin: 10px; font-size: 14px; }
+</style>
+</head>
+<body>
+  <h1>Mood Mirror</h1>
+  <div id="emoji">🙂</div>
+  <div id="mood">Loading AI model...</div>
+  <div id="quote"></div>
+  <video id="video" autoplay muted playsinline></video>
+  <div>
+    <button id="startBtn">Start Camera</button>
+    <a id="songBtn" class="btn" href="#" target="_blank">Play a song</a>
+  </div>
+  <div id="history"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<script>
+  const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+
+  const moods = {
+    happy:     { emoji: '😄', color: '#f9a825', quote: 'Keep smiling, your smile is your superpower!', song: 'happy tamil songs' },
+    sad:       { emoji: '😢', color: '#37474f', quote: 'This too shall pass. Better days are coming.', song: 'relaxing tamil melody songs' },
+    angry:     { emoji: '😠', color: '#b71c1c', quote: 'Take a deep breath. Calm is strength.', song: 'calm instrumental music' },
+    surprised: { emoji: '😲', color: '#6a1b9a', quote: 'Life is full of surprises, enjoy them!', song: 'upbeat tamil songs' },
+    neutral:   { emoji: '😐', color: '#455a64', quote: 'A calm mind is a powerful mind.', song: 'tamil lofi songs' },
+    fearful:   { emoji: '😨', color: '#283593', quote: 'Courage is acting even when you are afraid.', song: 'motivational tamil songs' },
+    disgusted: { emoji: '🤢', color: '#2e7d32', quote: 'Shake it off and reset your day.', song: 'feel good songs' }
+  };
+
+  const counts = {};
+  const video = document.getElementById('video');
+  const moodEl = document.getElementById('mood');
+  const emojiEl = document.getElementById('emoji');
+  const quoteEl = document.getElementById('quote');
+  const songBtn = document.getElementById('songBtn');
+  const historyEl = document.getElementById('history');
+
+  async function loadModels() {
+    await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+    await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL);
+    moodEl.textContent = 'Model ready. Tap Start Camera.';
+  }
+
+  async function startCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+      video.srcObject = stream;
+      video.addEventListener('playing', detectLoop);
+    } catch (e) {
+      moodEl.textContent = 'Camera permission denied.';
+    }
+  }
+
+  function detectLoop() {
+    setInterval(async () => {
+      const result = await faceapi
+        .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+        .withFaceExpressions();
+      if (!result) {
+        moodEl.textContent = 'No face found';
+        return;
+      }
+      const expressions = result.expressions;
+      const best = Object.keys(expressions).reduce((a, b) => expressions[a] > expressions[b] ? a : b);
+      updateUI(best);
+    }, 700);
+  }
+
+  let lastMood = '';
+  function updateUI(mood) {
+    const m = moods[mood];
+    if (!m) return;
+    moodEl.textContent = mood;
+    emojiEl.textContent = m.emoji;
+    document.body.style.background = m.color;
+    if (mood !== lastMood) {
+      quoteEl.textContent = m.quote;
+      songBtn.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m.song);
+      counts[mood] = (counts[mood] || 0) + 1;
+      historyEl.textContent = 'Mood history: ' + Object.entries(counts).map(([k, v]) => k + ' ' + v).join(' | ');
+      lastMood = mood;
+    }
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startCamera);
+  loadModels();
+</script>
+</body>
+</html>
